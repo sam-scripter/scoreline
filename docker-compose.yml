@@ -1,26 +1,25 @@
-# Scoreline: all services for one machine (your laptop or the VPS).
-# ${NAME} values come from the .env file in this folder.
+# Scoreline: services shared by every machine.
+# Machine-specific settings (ports on the laptop, the gateway network on the VPS)
+# go in docker-compose.override.yml, which is untracked and loaded automatically.
+# ${NAME} values come from .env in this folder.
 name: scoreline
 
 services:
-  # ---------- PostgreSQL: accounts, payments, predictions ----------
+  # ---------- PostgreSQL ----------
   db:
-    # Version 17: the volume path below is the standard one for 17
-    # (the postgres:18 image changed its data path).
     image: postgres:17-alpine
-    restart: unless-stopped        # come back after crashes and VPS reboots
+    # Fixed name: used by backup.sh on the VPS and in docker exec commands.
+    container_name: scoreline_db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      # A named volume: data survives container rebuilds and restarts.
       - pgdata:/var/lib/postgresql/data
-    ports:
-      # 127.0.0.1 only: reachable from this machine, never from the internet.
-      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    # Only on the private network: the database is never on an edge network.
+    networks: [internal]
     healthcheck:
-      # $$ passes a literal $ into the container, so the container's own variables are used.
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
@@ -29,23 +28,30 @@ services:
   # ---------- Next.js web app ----------
   web:
     build: ./web
+    # Name the image so deploy.sh can keep the previous one for rollback.
+    image: scoreline-web:latest
+    # Fixed name: the gateway proxies to http://scoreline_web:3000.
+    container_name: scoreline_web
     restart: unless-stopped
     environment:
       APP_URL: ${APP_URL}
+      # Set by deploy.sh to the deployed git commit; "dev" otherwise.
       APP_VERSION: ${APP_VERSION:-dev}
-      # Inside Docker's network, the database's hostname is its service name: "db".
-      # Built here from the .env values so the password lives in one place.
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     depends_on:
       db:
-        condition: service_healthy   # start only once the database accepts connections
-    ports:
-      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+        condition: service_healthy
+    networks: [internal]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
       retries: 3
+      start_period: 20s   # failures in the first 20 s don't count, while Next.js starts
+
+# The app's private network: web <-> db. Nothing else joins it.
+networks:
+  internal: {}
 
 volumes:
   pgdata:

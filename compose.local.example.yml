@@ -1,0 +1,8 @@
+# LAPTOP ONLY. Copy to docker-compose.override.yml (which Git ignores):
+#   cp compose.local.example.yml docker-compose.override.yml
+# Publishes ports on 127.0.0.1 so your browser and DB tools can reach the containers.
+services:
+  db:
+    ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]
+  web:
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]

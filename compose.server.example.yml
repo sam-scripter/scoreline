@@ -1,0 +1,11 @@
+# VPS ONLY. Copy to docker-compose.override.yml in ~/scoreline.
+# Puts the web container on the gateway's edge network. No ports:
+# on this server only the gateway publishes ports (runbook §2, §12).
+services:
+  web:
+    # Lists both networks: its private one (to reach db) and the edge one (for the gateway).
+    networks: [internal, edge_scoreline]
+
+networks:
+  edge_scoreline:
+    external: true   # created by /srv/angacore/scripts/create-networks.sh, not by this project
