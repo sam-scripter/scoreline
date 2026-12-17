@@ -1,0 +1,6 @@
+# Shell scripts run on Linux: always store them with Linux (LF) line endings.
+*.sh   text eol=lf
+
+# Trained model files and other binaries: never convert or diff them.
+*.pkl  binary
+*.db   binary

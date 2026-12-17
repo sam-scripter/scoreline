@@ -1,0 +1,51 @@
+# Scoreline: all services for one machine (your laptop or the VPS).
+# ${NAME} values come from the .env file in this folder.
+name: scoreline
+
+services:
+  # ---------- PostgreSQL: accounts, payments, predictions ----------
+  db:
+    # Version 17: the volume path below is the standard one for 17
+    # (the postgres:18 image changed its data path).
+    image: postgres:17-alpine
+    restart: unless-stopped        # come back after crashes and VPS reboots
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      # A named volume: data survives container rebuilds and restarts.
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # 127.0.0.1 only: reachable from this machine, never from the internet.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    healthcheck:
+      # $$ passes a literal $ into the container, so the container's own variables are used.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------- Next.js web app ----------
+  web:
+    build: ./web
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL}
+      APP_VERSION: ${APP_VERSION:-dev}
+      # Inside Docker's network, the database's hostname is its service name: "db".
+      # Built here from the .env values so the password lives in one place.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy   # start only once the database accepts connections
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:

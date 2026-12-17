@@ -1,0 +1,24 @@
+# ---- Secrets: real values live only in .env on each machine ----
+.env
+.env.*
+# ...except the template, which holds no real values
+!.env.example
+
+# ---- Node / Next.js: installed or generated, never committed ----
+node_modules/
+web/.next/
+web/out/
+
+# ---- Python: compiled files and virtual environments ----
+__pycache__/
+*.py[cod]
+.venv/
+
+# ---- Local data, logs and database backups ----
+backups/
+*.log
+
+# ---- Operating-system and editor clutter ----
+.DS_Store
+.vscode/
+.idea/

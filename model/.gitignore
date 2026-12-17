@@ -1,0 +1,24 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local runtime state and logs
+*.log
+*.lock
+
+# Local caches and databases (keep backups outside Git)
+cache/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Model artifacts and backups are managed separately
+backup_before_fix/
