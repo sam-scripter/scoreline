@@ -24,3 +24,12 @@ backups/
 .idea/
 # Machine-specific compose settings (ports on the laptop, edge network on the VPS)
 docker-compose.override.yml
+# ---- SSH keys and certificates: never commit (this repo is public) ----
+# Generate deploy keys OUTSIDE the repo folder, e.g. in ~/.ssh/
+*_deploy
+*_deploy.pub
+*known_hosts*
+id_rsa*
+id_ed25519*
+*.pem
+*.key
