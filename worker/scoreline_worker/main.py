@@ -7,6 +7,7 @@ Loads the model once, then runs three things side by side:
                starting immediately;
       settle:  record final scores and grade predictions, daily at SETTLE_AT_UTC
                (default 05:30 UTC = 08:30 Nairobi);
+      housekeeping: expire ended subscriptions, delete old sessions and codes, hourly;
   - the job runner (background thread): custom predictions from the website;
   - the /health web server (main thread).
 """
@@ -21,6 +22,7 @@ from datetime import datetime, timezone
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from .health import serve_health
+from .housekeeping import run_housekeeping
 from .jobs import JobRunner
 from .model_adapter import Predictor
 from .refresh import run_refresh
@@ -53,6 +55,8 @@ def main() -> None:
         id="refresh", next_run_time=datetime.now(timezone.utc),   # first run right away
     )
     scheduler.add_job(run_settle, "cron", hour=settle_hour, minute=settle_minute, id="settle")
+    scheduler.add_job(run_housekeeping, "interval", hours=1, id="housekeeping",
+                      next_run_time=datetime.now(timezone.utc))
     scheduler.start()
 
     runner = JobRunner(predictor)

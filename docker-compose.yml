@@ -38,6 +38,8 @@ services:
       # Set by deploy.sh to the deployed git commit; "dev" otherwise.
       APP_VERSION: ${APP_VERSION:-dev}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Who sends SMS (one-time codes). "console" prints them to the web log instead.
+      SMS_PROVIDER: ${SMS_PROVIDER:-console}
     depends_on:
       db:
         condition: service_healthy
