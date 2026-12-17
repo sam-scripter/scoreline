@@ -1,0 +1,10 @@
+# Used only when building worker/Dockerfile (Docker picks <Dockerfile>.dockerignore).
+# The build context is the whole repo, so start by excluding everything...
+**
+# ...then let in only what the worker image needs.
+!model/**
+!worker/**
+# Never send these, even inside the allowed folders.
+**/__pycache__
+**/.env
+**/.env.*

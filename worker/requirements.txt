@@ -1,0 +1,2 @@
+# Packages the worker needs ON TOP OF the model's own model/requirements.txt.
+# Phase 1A needs nothing extra. Phase 1B adds the database driver here.
