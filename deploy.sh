@@ -8,8 +8,11 @@ set -euo pipefail
 # Work from the repo folder, wherever the script is called from.
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
-# Only one deploy at a time: if two pushes land together, the second waits its turn
-# in GitHub (concurrency group) and this lock is a second safety net.
+# The containers deploy.sh builds, health-checks and can roll back.
+# Each one needs a healthcheck in docker-compose.yml and an image: name.
+SERVICES=(web worker)
+
+# Only one deploy at a time.
 exec 9>/tmp/scoreline-deploy.lock
 flock -n 9 || { echo "Another deploy is already running."; exit 1; }
 
@@ -23,8 +26,7 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
-# 2. Pull the latest main. --ff-only refuses anything but a clean fast-forward,
-#    so the server's history can never silently diverge from GitHub's.
+# 2. Pull the latest main. --ff-only refuses anything but a clean fast-forward.
 #    DEPLOY_PREV is set only when this script has restarted itself (below),
 #    so the log and rollback still refer to the commit that was live before.
 PREV="${DEPLOY_PREV:-$(git rev-parse --short HEAD)}"
@@ -32,21 +34,22 @@ git fetch --quiet origin main
 git merge --ff-only --quiet origin/main
 NEW="$(git rev-parse --short HEAD)"
 
-# If this pull changed deploy.sh itself, restart with the NEW version.
-# Bash keeps running the copy it started with, so without this, a new deploy
-# step would only take effect on the following deploy.
-# DEPLOY_REEXEC guards against restarting more than once.
+# If this pull changed deploy.sh itself, restart with the NEW version: bash keeps
+# running the copy it started with, so a new step would otherwise only take
+# effect on the following deploy. DEPLOY_REEXEC stops it restarting twice.
 if [ -z "${DEPLOY_REEXEC:-}" ] && ! git diff --quiet "$PREV" "$NEW" -- deploy.sh; then
   log "deploy.sh changed in $NEW; restarting with the new version"
   DEPLOY_REEXEC=1 DEPLOY_PREV="$PREV" exec bash "$(readlink -f "${BASH_SOURCE[0]}")"
 fi
 log "Deploying $PREV -> $NEW"
 
-# 3. Keep the currently running image as 'previous', for rollback.
-#    (On the very first deploy there is none yet, hence the check.)
-if docker image inspect scoreline-web:latest >/dev/null 2>&1; then
-  docker image tag scoreline-web:latest scoreline-web:previous
-fi
+# 3. Keep the currently running images as 'previous', for rollback.
+#    (The first time a service is deployed there is none yet, hence the check.)
+for s in "${SERVICES[@]}"; do
+  if docker image inspect "scoreline-$s:latest" >/dev/null 2>&1; then
+    docker image tag "scoreline-$s:latest" "scoreline-$s:previous"
+  fi
+done
 
 # 4. Build the new images first: a failed build changes nothing.
 export APP_VERSION="$NEW"
@@ -61,30 +64,39 @@ bash db/migrate.sh
 # 6. Start everything on the new images.
 docker compose up -d
 
-# 5. Wait up to 90 s for Docker's healthcheck to report the web container healthy.
+# 7. Wait up to 3 minutes for every service's Docker healthcheck to say "healthy".
 wait_healthy() {
-  local status=""
-  for _ in $(seq 1 30); do
-    status="$(docker inspect -f '{{.State.Health.Status}}' scoreline_web 2>/dev/null || echo missing)"
+  local container="scoreline_$1" status=""
+  for _ in $(seq 1 60); do
+    status="$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || echo missing)"
     [ "$status" = "healthy" ] && return 0
     sleep 3
   done
+  log "$container is $status"
   return 1
 }
 
-if wait_healthy; then
+failed=0
+for s in "${SERVICES[@]}"; do
+  wait_healthy "$s" || failed=1
+done
+
+if [ "$failed" -eq 0 ]; then
   log "OK: $NEW is live"
   # Remove untagged leftover images from old builds. Never touches volumes (runbook §12).
   docker image prune -f >/dev/null
   exit 0
 fi
 
-# 6. Unhealthy: put the previous image back so the site keeps working.
+# 8. Something is unhealthy: put the previous images back so the site keeps working.
+#    (Database migrations are NOT undone; that's why migrations only ever add.)
 log "FAILED: $NEW did not become healthy. Rolling back to $PREV."
-docker logs --tail 40 scoreline_web || true
-if docker image inspect scoreline-web:previous >/dev/null 2>&1; then
-  docker image tag scoreline-web:previous scoreline-web:latest
-  APP_VERSION="$PREV" docker compose up -d --no-build web
-  log "Rolled back to $PREV"
-fi
+for s in "${SERVICES[@]}"; do
+  docker logs --tail 30 "scoreline_$s" || true
+  if docker image inspect "scoreline-$s:previous" >/dev/null 2>&1; then
+    docker image tag "scoreline-$s:previous" "scoreline-$s:latest"
+  fi
+done
+APP_VERSION="$PREV" docker compose up -d --no-build "${SERVICES[@]}"
+log "Rolled back to $PREV"
 exit 1

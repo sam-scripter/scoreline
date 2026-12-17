@@ -4,6 +4,7 @@ cli.py: run the model by hand from a terminal, to test the adapter.
   python -m scoreline_worker.cli predict "Premier League" "Arsenal" "Chelsea"
   python -m scoreline_worker.cli upcoming --limit 3
   python -m scoreline_worker.cli refresh      (one refresh into the database, now)
+  python -m scoreline_worker.cli settle       (record final scores and grade predictions, now)
 
 Inside Docker:
   docker compose run --rm worker python -m scoreline_worker.cli upcoming --limit 3
@@ -30,9 +31,15 @@ def main() -> None:
     u = sub.add_parser("upcoming", help="predict upcoming fixtures from football-data.co.uk")
     u.add_argument("--limit", type=int, default=5, help="how many fixtures to predict")
     sub.add_parser("refresh", help="run one refresh now and store the results in the database")
+    sub.add_parser("settle", help="fetch final scores now and grade stored predictions")
 
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if args.command == "settle":
+        # Settlement needs no model, so it runs before (and without) loading it.
+        from .settle import run_settle
+        print(run_settle())
+        return
 
     started = time.perf_counter()
     predictor = Predictor()

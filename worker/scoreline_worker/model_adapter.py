@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,6 +33,7 @@ if str(MODEL_DIR) not in sys.path:
     sys.path.insert(0, str(MODEL_DIR))
 
 import fixtures as owner_fixtures                     # noqa: E402  (his fixtures.py)
+import football_data_import as owner_results          # noqa: E402  (his results downloader)
 from cards import predict_cards                       # noqa: E402
 from corners import predict_corners                   # noqa: E402
 from models import predict_multiple_fixtures          # noqa: E402
@@ -107,6 +109,12 @@ class Predictor:
             version_file.read_text().strip()[:12] if version_file.exists() else "unknown"
         )
         log.info("Model loaded: version %s, %d leagues", self.model_version, len(self.dc_models))
+        
+        # The refresh job and the custom-prediction runner work in different
+        # threads but share this one Predictor. His code wasn't written to run
+        # twice at the same time, so predict() lets only one call in at a time.
+        # A custom request waits at most one prediction (~2 s) for the refresh.
+        self._lock = threading.Lock()
 
     # ------------------------------------------------------------------
     # Team names
@@ -139,6 +147,11 @@ class Predictor:
         date is his format, "dd/mm/yyyy"; odds is the dict his fixtures module
         extracts from the fixture file, or None.
         """
+        with self._lock:
+            return self._predict(league, home, away, date, time, odds)
+
+    def _predict(self, league, home, away, date, time, odds) -> dict:
+        """The actual work of predict(); always called with the lock held."""
         # Odds are NOT passed to his code (see _bookmaker_odds); we attach them below.
         fixture = {"league": league, "home": home, "away": away}
         if date:
@@ -246,3 +259,40 @@ class Predictor:
             ready.append({"league": f["league"], "home": home, "away": away,
                           "date": f["date"], "time": f["time"], "odds": f["odds"]})
         return ready, skipped
+
+
+
+# ----------------------------------------------------------------------
+# Final results (used by settle.py)
+# ----------------------------------------------------------------------
+def fetch_results(matches: list[dict]) -> dict[int, dict]:
+    """Get final scores for finished matches from football-data.co.uk.
+
+    matches: [{"id", "league", "home", "away", "match_date"}, ...]
+    Returns {id: {"home_goals", "away_goals", "home_corners", ...}} for every
+    match whose result is published. Matches still missing are left out.
+
+    Uses his downloader, which fetches only the league/season files needed and
+    re-downloads each file at most every 3.5 days (polite to the free site).
+    So a result can take up to 3.5 days to appear.
+    """
+    rows = [{"prediction_id": m["id"], "league": m["league"], "home": m["home"],
+             "away": m["away"], "kickoff": m["match_date"].isoformat()} for m in matches]
+    report = owner_results.download_batch_results(rows, cache_dir=CACHE_DIR / "actual_results")
+    for failure in report.get("download_failures", []):
+        log.warning("Results download failed: %s", failure)
+
+    def num(update, key):
+        value = update.get(key)
+        return None if value is None else int(value)
+
+    # His field names -> ours (he calls yellow cards "cards").
+    return {
+        int(u["prediction_id"]): {
+            "home_goals": int(u["home_goals"]), "away_goals": int(u["away_goals"]),
+            "home_corners": num(u, "home_corners"), "away_corners": num(u, "away_corners"),
+            "home_yellows": num(u, "home_cards"), "away_yellows": num(u, "away_cards"),
+            "home_reds": num(u, "home_red_cards"), "away_reds": num(u, "away_red_cards"),
+        }
+        for u in report.get("updates", [])
+    }

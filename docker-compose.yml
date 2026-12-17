@@ -49,7 +49,7 @@ services:
       retries: 3
       start_period: 20s   # failures in the first 20 s don't count, while Next.js starts
 
-  # ---------- Python worker: runs the model ----------
+  # ---------- Python worker: runs the model, schedules, custom jobs ----------
   worker:
     build:
       context: .                      # repo root: the image needs model/ and worker/
@@ -58,14 +58,25 @@ services:
     container_name: scoreline_worker
     restart: unless-stopped
     environment:
-      # Same database as the web app; the worker writes fixtures and predictions.
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REFRESH_HOURS: ${REFRESH_HOURS:-6}
+      SETTLE_AT_UTC: ${SETTLE_AT_UTC:-05:30}
+    volumes:
+      # Downloaded fixture and results files survive rebuilds, so a deploy doesn't
+      # re-download them (his downloader allows each results file every 3.5 days).
+      - worker_cache:/app/model/cache
     depends_on:
       db:
-        condition: service_healthy    # start only once PostgreSQL accepts 
-    # Private network only: the worker is never reachable from the gateway or the internet.
+        condition: service_healthy
     networks: [internal]
+    healthcheck:
+      # The slim Python image has no curl or wget, so Python makes the request.
+      # A 503 makes urlopen raise an error, which exits non-zero = unhealthy.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
 # The app's private network: web <-> db. Nothing else joins it.
 networks:
@@ -73,3 +84,4 @@ networks:
 
 volumes:
   pgdata:
+  worker_cache:
