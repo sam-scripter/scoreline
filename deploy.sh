@@ -25,10 +25,21 @@ fi
 
 # 2. Pull the latest main. --ff-only refuses anything but a clean fast-forward,
 #    so the server's history can never silently diverge from GitHub's.
-PREV="$(git rev-parse --short HEAD)"
+#    DEPLOY_PREV is set only when this script has restarted itself (below),
+#    so the log and rollback still refer to the commit that was live before.
+PREV="${DEPLOY_PREV:-$(git rev-parse --short HEAD)}"
 git fetch --quiet origin main
 git merge --ff-only --quiet origin/main
 NEW="$(git rev-parse --short HEAD)"
+
+# If this pull changed deploy.sh itself, restart with the NEW version.
+# Bash keeps running the copy it started with, so without this, a new deploy
+# step would only take effect on the following deploy.
+# DEPLOY_REEXEC guards against restarting more than once.
+if [ -z "${DEPLOY_REEXEC:-}" ] && ! git diff --quiet "$PREV" "$NEW" -- deploy.sh; then
+  log "deploy.sh changed in $NEW; restarting with the new version"
+  DEPLOY_REEXEC=1 DEPLOY_PREV="$PREV" exec bash "$(readlink -f "${BASH_SOURCE[0]}")"
+fi
 log "Deploying $PREV -> $NEW"
 
 # 3. Keep the currently running image as 'previous', for rollback.
