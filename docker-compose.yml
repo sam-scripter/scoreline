@@ -57,6 +57,13 @@ services:
     image: scoreline-worker:latest
     container_name: scoreline_worker
     restart: unless-stopped
+    environment:
+      # Same database as the web app; the worker writes fixtures and predictions.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      REFRESH_HOURS: ${REFRESH_HOURS:-6}
+    depends_on:
+      db:
+        condition: service_healthy    # start only once PostgreSQL accepts 
     # Private network only: the worker is never reachable from the gateway or the internet.
     networks: [internal]
 

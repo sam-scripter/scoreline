@@ -3,6 +3,7 @@ cli.py: run the model by hand from a terminal, to test the adapter.
 
   python -m scoreline_worker.cli predict "Premier League" "Arsenal" "Chelsea"
   python -m scoreline_worker.cli upcoming --limit 3
+  python -m scoreline_worker.cli refresh      (one refresh into the database, now)
 
 Inside Docker:
   docker compose run --rm worker python -m scoreline_worker.cli upcoming --limit 3
@@ -28,6 +29,7 @@ def main() -> None:
 
     u = sub.add_parser("upcoming", help="predict upcoming fixtures from football-data.co.uk")
     u.add_argument("--limit", type=int, default=5, help="how many fixtures to predict")
+    sub.add_parser("refresh", help="run one refresh now and store the results in the database")
 
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -35,6 +37,12 @@ def main() -> None:
     started = time.perf_counter()
     predictor = Predictor()
     print(f"Models loaded in {time.perf_counter() - started:.1f} s")
+
+    if args.command == "refresh":
+        # Imported here so 'predict' and 'upcoming' keep working without a database.
+        from .refresh import run_refresh
+        print(run_refresh(predictor))
+        return
 
     if args.command == "predict":
         home, away = predictor.resolve(args.league, args.home, args.away)

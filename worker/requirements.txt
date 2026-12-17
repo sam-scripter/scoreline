@@ -1,2 +1,8 @@
 # Packages the worker needs ON TOP OF the model's own model/requirements.txt.
-# Phase 1A needs nothing extra. Phase 1B adds the database driver here.
+# Exact versions, so the image builds the same way every time.
+
+# PostgreSQL driver. [binary] bundles the client library, so the image needs no extra system packages.
+psycopg[binary]==3.2.13
+
+# Runs jobs on a schedule (the 6-hourly refresh now; settlement and retraining later).
+APScheduler==3.11.0

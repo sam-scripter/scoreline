@@ -37,9 +37,17 @@ if docker image inspect scoreline-web:latest >/dev/null 2>&1; then
   docker image tag scoreline-web:latest scoreline-web:previous
 fi
 
-# 4. Build and start. APP_VERSION reaches the container, so /api/health reports the commit.
+# 4. Build the new images first: a failed build changes nothing.
 export APP_VERSION="$NEW"
 docker compose build
+
+# 5. Database: make sure it's running and healthy (--wait), then apply any new
+#    migrations BEFORE the new code starts, so it finds the tables it expects.
+#    If a migration fails, set -e stops the deploy here and the old code keeps running.
+docker compose up -d --wait db
+bash db/migrate.sh
+
+# 6. Start everything on the new images.
 docker compose up -d
 
 # 5. Wait up to 90 s for Docker's healthcheck to report the web container healthy.
