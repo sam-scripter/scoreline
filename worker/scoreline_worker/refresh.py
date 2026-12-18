@@ -73,6 +73,23 @@ INSERT_PREDICTION = """
 """
 
 
+def sync_teams(conn, predictor: Predictor) -> int:
+    """Replace the teams table with the model's current team lists. Returns the row count.
+
+    Done in one transaction: the website never sees a half-empty list.
+    Runs at the start of every refresh, so a model update (new season, new
+    league) reaches the custom-prediction form within one refresh.
+    """
+    rows = [(league, name)
+            for league, names in predictor.current_teams_by_league.items()
+            for name in sorted(set(names))]
+    with conn.transaction():
+        conn.execute("DELETE FROM teams")
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO teams (league, name) VALUES (%s, %s)", rows)
+    return len(rows)
+
+
 def run_refresh(predictor: Predictor, now: datetime | None = None) -> dict:
     """Run one refresh and return its counts. `now` can be set for testing."""
     now = now or datetime.now(timezone.utc)
@@ -86,6 +103,7 @@ def run_refresh(predictor: Predictor, now: datetime | None = None) -> dict:
         ).fetchone()[0]
 
         try:
+            stats["teams"] = sync_teams(conn, predictor)
             # His fixture filter works with plain (timezone-less) dates.
             ready, skipped = predictor.upcoming(reference_date=now.replace(tzinfo=None))
             stats["unresolved"] = len(skipped)
