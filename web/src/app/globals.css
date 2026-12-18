@@ -1,26 +1,137 @@
+/*
+ * globals.css: the Scoreline look, in two themes.
+ *
+ * Every colour is a CSS variable. Light (the "Daylight Analyst" design) is the
+ * default; dark (the "Stadium Glass" design) applies when <html data-theme="dark">,
+ * or when data-theme="system" and the device is in dark mode. The theme cookie
+ * (lib/theme.ts) decides data-theme on the server, so pages arrive already in
+ * the right colours with no flash.
+ *
+ * Tailwind classes use these variables through @theme below: "bg-card",
+ * "text-muted", "text-home" and so on.
+ */
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Tailwind's dark: variant follows our data-theme attribute, not just the OS setting. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+:root, [data-theme=light] {
+  --page: #F6F8FB;
+  --wash: radial-gradient(circle at 8% 0%, #D1FAE5 0, rgba(209,250,229,0) 38%),
+          radial-gradient(circle at 92% 6%, #DBEAFE 0, rgba(219,234,254,0) 40%),
+          radial-gradient(circle at 50% 100%, #FFEDD5 0, rgba(255,237,213,0) 45%);
+  --card: rgba(255,255,255,0.74);
+  --hero: rgba(255,255,255,0.62);
+  --tile: rgba(255,255,255,0.85);
+  --line: rgba(15,23,42,0.09);
+  --ink: #0F172A;
+  --muted: #475569;
+  --accent-soft: #D1FAE5;
+  --accent-ink: #065F46;
+  --home: #2563EB;   --home-text: #1D4ED8;
+  --draw: #94A3B8;   --draw-text: #334155;
+  --away: #EA580C;   --away-text: #C2410C;
+  --track: rgba(15,23,42,0.08);
+  --solid: #0F172A;  --solid-ink: #FFFFFF;
+  --danger: #B91C1C;
+  --beam: linear-gradient(90deg, rgba(16,185,129,0), rgba(16,185,129,0.16), rgba(16,185,129,0));
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Dark. Same specificity as :root above and written later, so it wins when it applies. */
+[data-theme=dark] {
+    --page: #071710;
+    --wash: radial-gradient(ellipse at 50% -12%, rgba(200,245,106,0.20) 0, rgba(200,245,106,0) 55%),
+            radial-gradient(circle at 12% 0%, rgba(255,255,255,0.10) 0, rgba(255,255,255,0) 30%),
+            radial-gradient(circle at 88% 0%, rgba(255,255,255,0.10) 0, rgba(255,255,255,0) 30%),
+            repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 90px, rgba(255,255,255,0) 90px 180px),
+            linear-gradient(180deg, #0D2E1C 0%, #071710 70%);
+    --card: rgba(255,255,255,0.07);
+    --hero: rgba(255,255,255,0.08);
+    --tile: rgba(255,255,255,0.06);
+    --line: rgba(255,255,255,0.14);
+    --ink: #F1F5F2;
+    --muted: #B3C4BA;
+    --accent-soft: rgba(200,245,106,0.16);
+    --accent-ink: #C8F56A;
+    --home: #8CC8FF;   --home-text: #8CC8FF;
+    --draw: #D5DCD8;   --draw-text: #E2E8E4;
+    --away: #FFBE73;   --away-text: #FFBE73;
+    --track: rgba(255,255,255,0.14);
+    --solid: #C8F56A;  --solid-ink: #0B1A10;
+    --danger: #FCA5A5;
+    --beam: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.10), rgba(255,255,255,0));
+    color-scheme: dark;
 }
-
+/* "System": copy the dark values when the device is in dark mode.
+   (CSS can't share a block between a selector and a media query, so this repeats.) */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  [data-theme=system] {
+    --page: #071710;
+    --wash: radial-gradient(ellipse at 50% -12%, rgba(200,245,106,0.20) 0, rgba(200,245,106,0) 55%),
+            radial-gradient(circle at 12% 0%, rgba(255,255,255,0.10) 0, rgba(255,255,255,0) 30%),
+            radial-gradient(circle at 88% 0%, rgba(255,255,255,0.10) 0, rgba(255,255,255,0) 30%),
+            repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 90px, rgba(255,255,255,0) 90px 180px),
+            linear-gradient(180deg, #0D2E1C 0%, #071710 70%);
+    --card: rgba(255,255,255,0.07);  --hero: rgba(255,255,255,0.08);  --tile: rgba(255,255,255,0.06);
+    --line: rgba(255,255,255,0.14);  --ink: #F1F5F2;  --muted: #B3C4BA;
+    --accent-soft: rgba(200,245,106,0.16);  --accent-ink: #C8F56A;
+    --home: #8CC8FF; --home-text: #8CC8FF; --draw: #D5DCD8; --draw-text: #E2E8E4; --away: #FFBE73; --away-text: #FFBE73;
+    --track: rgba(255,255,255,0.14);  --solid: #C8F56A;  --solid-ink: #0B1A10;  --danger: #FCA5A5;
+    --beam: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.10), rgba(255,255,255,0));
+    color-scheme: dark;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-hero: var(--hero);
+  --color-tile: var(--tile);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-home: var(--home);
+  --color-home-text: var(--home-text);
+  --color-draw: var(--draw);
+  --color-draw-text: var(--draw-text);
+  --color-away: var(--away);
+  --color-away-text: var(--away-text);
+  --color-track: var(--track);
+  --color-solid: var(--solid);
+  --color-solid-ink: var(--solid-ink);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
+
+body {
+  background: var(--wash), var(--page);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/* Shared surfaces: frosted cards. */
+@utility glass {
+  background: var(--card);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(18px); /* the build adds the -webkit- copy Safari needs */
+}
+
+/* Motion for the featured carousel. Nothing starts hidden; reduced motion turns it all off. */
+@keyframes sl-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes sl-grow { from { transform: scaleX(0); } }
+@keyframes sl-sweep { from { transform: translateX(-60%) rotate(14deg); } to { transform: translateX(300%) rotate(14deg); } }
+.sl-in { animation: sl-in .5s ease-out; }
+.sl-grow { transform-origin: left center; animation: sl-grow .9s cubic-bezier(.2,.8,.2,1); }
+.sl-beam { animation: sl-sweep 9s linear infinite; background: var(--beam); }
+@media (prefers-reduced-motion: reduce) {
+  .sl-in, .sl-grow, .sl-beam { animation: none; }
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }

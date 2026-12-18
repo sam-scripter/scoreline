@@ -42,6 +42,11 @@ export const getAccess = cache(async (userId: string): Promise<Access> => {
     };
   }
 
+  return getFreeAccess();
+});
+
+/** The Free plan's access. Also used for visitors who aren't logged in (the landing page sample). */
+export const getFreeAccess = cache(async (): Promise<Access> => {
   const [free] = await sql`SELECT code, name, families, leagues, features FROM plans WHERE code = 'free'`;
   return {
     planCode: free.code,

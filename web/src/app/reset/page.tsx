@@ -1,12 +1,14 @@
-// /reset: forgot password, step 1 — ask for a reset link by email.
+// /reset: forgot password, step 1: ask for a reset link by email.
+import type { Metadata } from "next";
 import { ResetRequestForm } from "@/components/account-forms";
-import { PageShell } from "@/components/page-shell";
+import { AuthShell } from "@/components/auth-shell";
+
+export const metadata: Metadata = { title: "Reset your password" };
 
 export default function ResetPage() {
   return (
-    <PageShell title="Forgot your password?">
-      <p>Enter your account&apos;s email and we&apos;ll send you a link to choose a new one.</p>
+    <AuthShell title="Forgot your password?" intro="Enter your account’s email and we’ll send you a link to choose a new one.">
       <ResetRequestForm />
-    </PageShell>
+    </AuthShell>
   );
 }
