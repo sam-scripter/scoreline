@@ -16,30 +16,43 @@ import { sql } from "./db";
 import { requestInfo } from "./request-info";
 
 const COOKIE_NAME = "scoreline_session";
-const SESSION_DAYS = 30;
 
-export type CurrentUser = { id: string; phone: string; role: "user" | "admin" };
+// How long a login lasts:
+//  - "Remember me" ticked: 30 days. The cookie has an expiry date, so it survives
+//    closing the browser or the installed app (PWA).
+//  - Not ticked: the cookie has no expiry date (a "session cookie"), which the
+//    browser deletes when it is fully closed; on the server it also ends after
+//    12 hours, because phones and PWAs often keep the browser "open" for days.
+const REMEMBER_DAYS = 30;
+const SHORT_HOURS = 12;
+
+export type CurrentUser = { id: string; email: string; phone: string; role: "user" | "admin" };
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** Start a session for this user and set the cookie. Call only from a Server Action. */
-export async function createSession(userId: string): Promise<void> {
+/**
+ * Start a session for this user and set the cookie. Call only from a Server Action.
+ * `remember` is the "Remember me" checkbox (see the lifetimes above).
+ */
+export async function createSession(userId: string, remember: boolean): Promise<void> {
   const token = randomBytes(32).toString("base64url"); // 256 random bits: unguessable
-  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const lifetimeMs = remember ? REMEMBER_DAYS * 24 * 60 * 60 * 1000 : SHORT_HOURS * 60 * 60 * 1000;
+  const expires = new Date(Date.now() + lifetimeMs);
   const { ip, userAgent } = await requestInfo();
 
   await sql`
-    INSERT INTO sessions (user_id, token_hash, expires_at, ip, user_agent)
-    VALUES (${userId}, ${hashToken(token)}, ${expires}, ${ip}, ${userAgent})`;
+    INSERT INTO sessions (user_id, token_hash, expires_at, ip, user_agent, remember)
+    VALUES (${userId}, ${hashToken(token)}, ${expires}, ${ip}, ${userAgent}, ${remember})`;
 
   (await cookies()).set(COOKIE_NAME, token, {
     httpOnly: true, // not readable by JavaScript in the page
     secure: (process.env.APP_URL ?? "").startsWith("https://"), // HTTPS-only on the real site
     sameSite: "lax", // not sent with requests started by other websites (CSRF protection)
     path: "/",
-    expires,
+    // With an expiry date the cookie outlives the browser; without one it is a session cookie.
+    ...(remember ? { expires } : {}),
   });
 }
 
@@ -51,9 +64,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   const [user] = await sql<CurrentUser[]>`
-    SELECT u.id, u.phone, u.role
+    SELECT u.id, u.email, u.phone, u.role
     FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()`;
+    WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()
+      AND u.email IS NOT NULL`; // accounts from the old phone-only sign-up have no email and can't log in
   return user ?? null;
 });
 

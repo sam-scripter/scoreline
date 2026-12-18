@@ -40,6 +40,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       # Who sends SMS (one-time codes). "console" prints them to the web log instead.
       SMS_PROVIDER: ${SMS_PROVIDER:-console}
+      # Who sends email (password-reset links). "console" prints them to the web log instead.
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-console}
     depends_on:
       db:
         condition: service_healthy

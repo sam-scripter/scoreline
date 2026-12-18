@@ -47,8 +47,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 /**
  * A hash of a random password. Login checks the password against it when the
- * phone number is unknown, so "no such account" takes as long as "wrong
- * password" and response times don't reveal which numbers have accounts.
+ * email is unknown, so "no such account" takes as long as "wrong password"
+ * and response times don't reveal which emails have accounts.
  * Created on first use, then reused.
  */
 let dummyHash: Promise<string> | undefined;

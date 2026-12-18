@@ -12,7 +12,8 @@ export default async function AccountPage() {
 
   return (
     <PageShell title="Your account">
-      <p>Logged in as {maskPhone(user.phone)}</p>
+      <p>Logged in as {user.email}</p>
+      <p className="text-sm">Phone for M-Pesa: {maskPhone(user.phone)}</p>
 
       <section className="space-y-2 rounded border border-gray-300 p-4">
         <h2 className="font-semibold">
