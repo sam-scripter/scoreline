@@ -1,6 +1,7 @@
 // layout.tsx: the frame around every page: fonts, theme, page title.
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { RegisterServiceWorker } from "@/components/pwa";
 import { getTheme } from "@/lib/theme";
 import "./globals.css";
 
@@ -13,6 +14,9 @@ const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], 
 export const metadata: Metadata = {
   title: { default: "Scoreline", template: "%s · Scoreline" },
   description: "Football match probabilities from a statistical model, with an open track record.",
+  applicationName: "Scoreline",
+  // iPhone: open full-screen from the home screen, with a dark status bar over the app.
+  appleWebApp: { capable: true, title: "Scoreline", statusBarStyle: "default" },
 };
 
 // The browser bar colour on phones follows the theme.
@@ -27,7 +31,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = await getTheme();
   return (
     <html lang="en" data-theme={theme} className={`${inter.variable} ${grotesk.variable} ${mono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <RegisterServiceWorker />
+      </body>
     </html>
   );
 }

@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/session";
 import { getTheme } from "@/lib/theme";
 import { btn, btnGhost, chip } from "@/components/bits";
 import { AppHeader, Frame } from "@/components/headers";
+import { InstallApp } from "@/components/pwa";
 import { ThemeChoice } from "@/components/theme-controls";
 
 export const metadata: Metadata = { title: "Account" };
@@ -78,6 +79,7 @@ export default async function AccountPage() {
               <p className="text-sm text-muted">System follows your device&apos;s light or dark setting.</p>
               <ThemeChoice initial={await getTheme()} />
             </section>
+            <InstallApp />
           </div>
         </div>
         <p className="text-xs text-muted">Need a break from betting? You can close your account any time by contacting us. 18+ only.</p>
