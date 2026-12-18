@@ -23,6 +23,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test        # unit tests (src/**/*.test.ts); a failure stops the deploy
       - run: npm run build   # a broken build stops here, before anything is deployed
 
   deploy:
